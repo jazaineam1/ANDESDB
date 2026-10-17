@@ -11,17 +11,9 @@ on:
       - 'revision/assets/learning/learning-tracker.js'
       - 'revision/service-worker.js'
       - '.github/workflows/validar-invitados.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'revision/guest.html'
-      - 'revision/assets/learning/guest-mode-v1.js'
-      - 'revision/assets/learning/guest-mode-v2.js'
-      - 'revision/assets/learning/lab-guest-ux-v1.js'
-      - 'revision/assets/learning/lab-runtime-v4.js'
-      - 'revision/assets/learning/learning-tracker.js'
-      - 'revision/service-worker.js'
-      - '.github/workflows/validar-invitados.yml'
+concurrency:
+  group: qa-pr-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
