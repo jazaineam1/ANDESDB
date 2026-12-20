@@ -14,7 +14,7 @@ El texto plano vive en `soluciones_privadas/`, que está en `.gitignore`. De est
 | S10 · ¿SQL o NoSQL? | 2026-09-08 | 20:00 | — | — |
 | S13 · Laboratorio BigQuery | 2026-09-15 | 20:00 | — | — |
 
-**La S7 está lista y no hay que hacer nada más.** El secret `SOLUTIONS_PASSPHRASE` está configurado y `S7.sql.enc` versionada. Comprobado antes de subirla: se descifra byte a byte idéntica al original **pasando la frase por variable de entorno**, que es exactamente como lo hace el workflow, y el modelo resultante corre en SQLite (11 tablas, 10 claves foráneas).
+**La S7 tiene un archivo cifrado registrado.** El estado efectivo se verifica con el planificador antes de una publicación autorizada. El secret `SOLUTIONS_PASSPHRASE` está configurado y `S7.sql.enc` versionada. Comprobado antes de subirla: se descifra byte a byte idéntica al original **pasando la frase por variable de entorno**, que es exactamente como lo hace el workflow, y el modelo resultante corre en SQLite (11 tablas, 10 claves foráneas).
 
 > **Cuidado al generar la contraseña en Windows.** Git Bash deja pegado un retorno de carro que `tr -d` no quita si solo le pides el salto de línea. La frase del archivo deja de ser la misma que la del secret, y el descifrado falla con `bad decrypt` **el día de la clase**, sin que nadie lo vea venir. Quita los dos caracteres y comprueba la longitud antes de cifrar: 48 para `openssl rand -hex 24`, ni uno más.
 
@@ -65,17 +65,30 @@ Guárdala también donde puedas recuperarla: **sin ella, un `.enc` ya subido no 
 
 ## Qué ocurre el día de la clase
 
-El workflow `.github/workflows/publicar-soluciones.yml` se dispara todos los días a las 19:45 de Bogotá. Lee `assets/learning/learning-plan.json` y:
+El workflow `.github/workflows/publicar-soluciones.yml` comprueba cada hora
+(minuto 20 UTC), cuando está habilitado. El manifiesto
+`assets/learning/learning-plan.json` determina las fechas, la zona Bogotá y
+las horas, con un suelo de las 20:00. La planificación nunca lee secretos ni
+espera dentro del trabajo. El cron solo selecciona las soluciones cuya fecha
+es hoy y cuyo horario ya pasó, sin reemplazar las existentes.
 
-1. busca una sesión cuya `fecha` sea hoy, con `solucion.modo = "programada"`;
-2. **espera hasta la hora que diga `solucion.publicar`** de esa sesión;
-3. comprueba que exista `soluciones_cifradas/SN.sql.enc` y el secret;
-4. descifra y genera `Scripts/SN-solucion.sql`;
-5. hace commit y push de la solución ya pública.
+Una ejecución atrasada que llegue después de medianoche no debe liberar
+respuestas automáticamente: informa la deuda de publicación. Una sesión
+vencida requiere revisión y autorización explícita del docente para
+recuperarla. El historial de Actions no garantiza puntualidad.
 
-> **La hora sale del plan, no del workflow.** Hasta el 30 de agosto el workflow comparaba contra `"20:00"` literal, así que la S7 —programada a las **20:15**, después de su debrief— no se habría publicado nunca. Ahora acepta cualquier hora **a partir de las 20:00**, que es el suelo que fija `AGENTS.md`. `tools/validar_curso.py` comprueba ese suelo y rechaza cualquier hora anterior.
+En `Run workflow` la opción «publish» está desactivada por defecto: la
+ejecución registra futuras, publicadas, listas hoy, vencidas y bloqueadas.
+Para publicar manualmente, el docente aprueba la sesión específica y activa
+«publish» desde main. La fecha/hora debe haber llegado, la sesión debe estar
+programada en el manifiesto y el cifrado debe existir. Nunca se publica antes
+de la hora del plan ni se sobrescribe una solución.
 
-También hay `Run workflow` manual, indicando el número de sesión, por si la dinámica de la clase lo exige. En manual no espera: publica al momento.
+El trabajo de publicación está separado de la planificación: el secreto
+solo se entrega al paso de descifrado cuando hay una selección válida.
+Se descifra en un directorio temporal sin subir artefactos, se confirma un
+resultado no vacío y se hace push sin forzar ni resolver conflictos de
+forma automática.
 
 ---
 
